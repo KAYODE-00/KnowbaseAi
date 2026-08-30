@@ -1,7 +1,7 @@
 
 from pathlib import Path
 
-import fitz  # PyMuPDF
+import pymupdf
 from docx import Document
 
 
@@ -13,7 +13,7 @@ def load_pdf(file_path: Path) -> str:
 
     text_parts = []
 
-    with fitz.open(file_path) as pdf:
+    with pymupdf.open(file_path) as pdf:
         for page_number, page in enumerate(pdf, start=1):
             page_text = page.get_text("text")
 

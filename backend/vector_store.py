@@ -3,15 +3,10 @@ import chromadb
 
 from backend.config import settings
 
-
-# Create a persistent ChromaDB client.
-# Data remains saved on disk when the application stops.
 client = chromadb.PersistentClient(
     path=str(settings.VECTOR_DB_DIR)
 )
 
-
-# Create or connect to our document collection.
 collection = client.get_or_create_collection(
     name="knowledgebase_documents",
     metadata={"hnsw:space": "cosine"}
@@ -23,10 +18,9 @@ def store_chunks(
     chunks: list[str],
     embeddings: list[list[float]]
 ) -> int:
-    """Store document chunks, embeddings and metadata."""
 
     if len(chunks) != len(embeddings):
-        raise ValueError("Chunks and embeddings must have equal lengths.")
+        raise ValueError("Chunks and embeddings must have the same length.")
 
     if not filename.strip():
         raise ValueError("Filename cannot be empty.")
@@ -34,16 +28,10 @@ def store_chunks(
     if not chunks:
         return 0
 
-    ids = [
-        f"{filename}:{index}"
-        for index in range(len(chunks))
-    ]
+    ids = [f"{filename}:{index}" for index in range(len(chunks))]
 
     metadatas = [
-        {
-            "filename": filename,
-            "chunk_index": index
-        }
+        {"filename": filename, "chunk_index": index}
         for index in range(len(chunks))
     ]
 
@@ -61,7 +49,6 @@ def search_similar_chunks(
     query_embedding: list[float],
     top_k: int = 5
 ) -> list[dict]:
-    """Find document chunks most similar to a query."""
 
     if not query_embedding:
         raise ValueError("Query embedding cannot be empty.")
@@ -88,14 +75,28 @@ def search_similar_chunks(
 
 
 def delete_document(filename: str) -> None:
-    """Delete all stored chunks belonging to a document."""
-
-    collection.delete(
-        where={"filename": filename}
-    )
+    collection.delete(where={"filename": filename})
 
 
 def get_collection_count() -> int:
-    """Return the total number of stored chunks."""
-
     return collection.count()
+
+
+def list_stored_documents() -> list[dict]:
+
+    results = collection.get(include=["metadatas"])
+
+    documents = {}
+
+    for metadata in results["metadatas"] or []:
+        filename = metadata["filename"]
+
+        if filename not in documents:
+            documents[filename] = {
+                "filename": filename,
+                "chunks": 0
+            }
+
+        documents[filename]["chunks"] += 1
+
+    return list(documents.values())

@@ -1,0 +1,159 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#0b1020">
+    <title>KnowledgeBase AI</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+    <div class="app">
+
+        <aside class="sidebar">
+            <div class="brand">
+                <div class="brand-icon">K</div>
+                <span>KnowledgeBase <strong>AI</strong></span>
+            </div>
+
+            <button class="new-chat-btn" id="newChatBtn">
+                + New conversation
+            </button>
+
+            <div class="sidebar-section">
+                <p class="section-label">WORKSPACE</p>
+                <button class="nav-item active" data-view="chat">✦ AI Assistant</button>
+                <button class="nav-item" data-view="documents">▤ Documents</button>
+            </div>
+
+            <div class="sidebar-section documents-sidebar">
+                <p class="section-label">YOUR KNOWLEDGE BASE</p>
+                <div id="sidebarDocuments" class="sidebar-documents">
+                    <p class="empty-sidebar">No documents uploaded yet.</p>
+                </div>
+            </div>
+
+            <div class="sidebar-footer">
+                <div class="status-indicator"></div>
+                <span>KnowledgeBase AI</span>
+                <span class="version">v1.0</span>
+            </div>
+        </aside>
+
+        <main class="main-content">
+
+            <header class="topbar">
+                <div>
+                    <p class="breadcrumb">Workspace / <span id="currentView">AI Assistant</span></p>
+                    <h2 id="pageTitle">AI Assistant</h2>
+                </div>
+
+                <div class="topbar-right">
+                    <span class="connection-status">
+                        <span class="status-indicator"></span>
+                        API Connected
+                    </span>
+                </div>
+            </header>
+
+            <section id="chatView" class="view active">
+
+                <div class="chat-container">
+
+                    <div id="welcomeScreen" class="welcome-screen">
+                        <div class="welcome-icon">✦</div>
+                        <p class="eyebrow">YOUR DOCUMENT INTELLIGENCE ASSISTANT</p>
+                        <h1>Ask your documents<br><span>anything.</span></h1>
+                        <p class="welcome-description">
+                            Upload your documents and get accurate answers
+                            grounded in your own knowledge base.
+                        </p>
+
+                        <button class="primary-btn" id="welcomeUploadBtn">
+                            + Upload documents
+                        </button>
+                    </div>
+
+                    <div id="messages" class="messages"></div>
+
+                    <form id="chatForm" class="chat-form">
+                        <textarea
+                            id="messageInput"
+                            placeholder="Ask a question about your documents..."
+                            rows="1"
+                            required
+                        ></textarea>
+
+                        <div class="chat-form-bottom">
+                            <span>Answers are generated from your uploaded documents.</span>
+                            <button type="submit" id="sendBtn">Send ↑</button>
+                        </div>
+                    </form>
+
+                </div>
+            </section>
+
+            <section id="documentsView" class="view">
+
+                <div class="documents-header">
+                    <div>
+                        <h1>Your documents</h1>
+                        <p>Manage the documents in your knowledge base.</p>
+                    </div>
+
+                    <button class="primary-btn" id="uploadBtn">
+                        + Upload document
+                    </button>
+                </div>
+
+                <div class="stats-grid">
+                    <div class="stat-card">
+                        <span>Total documents</span>
+                        <strong id="documentCount">0</strong>
+                    </div>
+
+                    <div class="stat-card">
+                        <span>Total chunks</span>
+                        <strong id="chunkCount">0</strong>
+                    </div>
+
+                    <div class="stat-card">
+                        <span>Knowledge base</span>
+                        <strong class="stat-status">Active</strong>
+                    </div>
+                </div>
+
+                <div class="document-list-container">
+                    <div class="document-list-heading">
+                        <h3>Uploaded files</h3>
+                        <span id="documentListCount">0 files</span>
+                    </div>
+
+                    <div id="documentList" class="document-list">
+                        <div class="empty-documents">
+                            <div>▤</div>
+                            <h3>No documents yet</h3>
+                            <p>Upload PDF, DOCX, TXT or Markdown files to get started.</p>
+                        </div>
+                    </div>
+                </div>
+
+            </section>
+
+            <input
+                type="file"
+                id="fileInput"
+                accept=".pdf,.docx,.txt,.md"
+                hidden
+            >
+
+            <div id="toast" class="toast"></div>
+
+        </main>
+    </div>
+
+    <script src="script.js"></script>
+</body>
+</html>

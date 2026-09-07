@@ -1,17 +1,19 @@
 
+
 :root {
-    --bg: #0b1020;
-    --sidebar: #0e1426;
-    --surface: #141c30;
-    --surface-light: #1b263d;
-    --border: #26334d;
-    --text: #edf2ff;
-    --muted: #8996af;
-    --primary: #7775ff;
-    --primary-hover: #9290ff;
-    --green: #36d69a;
-    --danger: #ff7070;
+    --bg: #F7EEE5;
+    --sidebar: #713B4B;
+    --surface: #fffaf6;
+    --surface-light: #f1dfdc;
+    --border: #e6ceca;
+    --text: #442b32;
+    --muted: #896e73;
+    --primary: #A65F70;
+    --primary-hover: #713B4B;
+    --green: #39866b;
+    --danger: #b84b56;
 }
+
 
 * {
     margin: 0;
@@ -637,4 +639,114 @@ button {
     .connection-status {
         font-size: 0;
     }
+}
+
+/* KNOWLEDGEBASE AI — NEW BRAND THEME */
+
+body {
+    background: var(--bg);
+    color: var(--text);
+}
+
+.sidebar {
+    background: var(--sidebar);
+    border-color: #8b5967;
+    color: #F7EEE5;
+}
+
+.brand-icon {
+    background: var(--bg);
+    color: var(--sidebar);
+}
+
+.brand strong {
+    color: #DDAEAD;
+}
+
+.nav-item {
+    color: #e8cfd0;
+}
+
+.nav-item:hover,
+.nav-item.active {
+    background: #8b5262;
+    color: white;
+}
+
+.new-chat-btn {
+    background: #A65F70;
+}
+
+.new-chat-btn:hover {
+    background: #DDAEAD;
+    color: #713B4B;
+}
+
+.sidebar-footer {
+    border-color: #8b5967;
+    color: #e8cfd0;
+}
+
+.topbar {
+    background: var(--bg);
+    border-color: var(--border);
+}
+
+.welcome-icon,
+.file-icon {
+    background: #eed9d6;
+    color: #713B4B;
+}
+
+.welcome-screen h1 span,
+.eyebrow,
+.sources strong {
+    color: #A65F70;
+}
+
+.message.user {
+    background: #713B4B;
+    border-color: #713B4B;
+    color: white;
+}
+
+.message.assistant,
+.chat-form,
+.stat-card,
+.document-list-heading {
+    background: var(--surface);
+    border-color: var(--border);
+}
+
+.chat-form textarea {
+    color: var(--text);
+}
+
+.chat-form textarea::placeholder {
+    color: var(--muted);
+}
+
+.primary-btn,
+.chat-form-bottom button {
+    background: #A65F70;
+    color: white;
+}
+
+.primary-btn:hover,
+.chat-form-bottom button:hover {
+    background: #713B4B;
+}
+
+.document-row {
+    border-color: var(--border);
+}
+
+.connection-status,
+.breadcrumb {
+    color: var(--muted);
+}
+
+.connection-status .status-indicator,
+.status-indicator {
+    background: var(--green);
 }

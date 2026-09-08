@@ -1,26 +1,36 @@
 
 from pathlib import Path
-from uuid import uuid4
 
 from fastapi import FastAPI, UploadFile, File, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 
 from backend.config import settings
+from backend.loader import load_document
 from backend.ingestion import ingest_document
 from backend.rag_pipeline import run_rag_pipeline
 from backend.vector_store import (
     list_stored_documents,
     delete_document
 )
+from backend.database import (
+    initialize_database,
+    create_chat,
+    get_chat,
+    list_chats,
+    rename_chat,
+    delete_chat,
+    save_message,
+    get_chat_messages
+)
+
 
 app = FastAPI(
     title="KnowledgeBase AI API",
-    description="AI-powered document intelligence and semantic search.",
-    version="1.0.0"
+    description="Document intelligence and isolated AI conversations.",
+    version="2.0.0"
 )
 
-# Frontend communication.
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["*"],
@@ -30,11 +40,34 @@ app.add_middleware(
 )
 
 settings.UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
+initialize_database()
 
 
-class QuestionRequest(BaseModel):
+class ChatCreateRequest(BaseModel):
+    document_filename: str
+
+
+class ChatRenameRequest(BaseModel):
+    title: str
+
+
+class ChatMessageRequest(BaseModel):
     question: str
     top_k: int = 5
+
+
+def get_uploaded_file(filename: str) -> Path:
+    safe_filename = Path(filename).name
+
+    if safe_filename != filename:
+        raise HTTPException(status_code=400, detail="Invalid filename.")
+
+    file_path = settings.UPLOAD_DIR / safe_filename
+
+    if not file_path.is_file():
+        raise HTTPException(status_code=404, detail="Document not found.")
+
+    return file_path
 
 
 @app.get("/")
@@ -53,14 +86,12 @@ def health_check():
     }
 
 
+# DOCUMENT ENDPOINTS
+
 @app.post("/documents/upload")
 async def upload_document(file: UploadFile = File(...)):
-
     if not file.filename:
-        raise HTTPException(
-            status_code=400,
-            detail="No filename provided."
-        )
+        raise HTTPException(status_code=400, detail="No filename provided.")
 
     original_name = Path(file.filename).name
     extension = Path(original_name).suffix.lower()
@@ -68,45 +99,31 @@ async def upload_document(file: UploadFile = File(...)):
     allowed_extensions = {".pdf", ".docx", ".txt", ".md"}
 
     if extension not in allowed_extensions:
-        raise HTTPException(
-            status_code=400,
-            detail="Unsupported file format."
-        )
+        raise HTTPException(status_code=400, detail="Unsupported file format.")
 
     content = await file.read()
 
     if not content:
-        raise HTTPException(
-            status_code=400,
-            detail="Uploaded file is empty."
-        )
+        raise HTTPException(status_code=400, detail="Uploaded file is empty.")
 
-    max_size = 20 * 1024 * 1024
+    if len(content) > 20 * 1024 * 1024:
+        raise HTTPException(status_code=413, detail="File exceeds the 20 MB upload limit.")
 
-    if len(content) > max_size:
-        raise HTTPException(
-            status_code=413,
-            detail="File exceeds the 20 MB upload limit."
-        )
-
-    # Generate a unique stored filename.
-    stored_name = f"{uuid4().hex}_{original_name}"
+    stored_name = f"{__import__('uuid').uuid4().hex}_{original_name}"
     file_path = settings.UPLOAD_DIR / stored_name
 
     try:
         file_path.write_bytes(content)
-
         result = ingest_document(file_path)
 
         return {
-            "message": "Document uploaded and processed successfully.",
+            "message": "Document uploaded successfully.",
             "original_filename": original_name,
             **result
         }
 
     except Exception as error:
         file_path.unlink(missing_ok=True)
-
         raise HTTPException(
             status_code=500,
             detail=f"Document processing failed: {str(error)}"
@@ -115,61 +132,174 @@ async def upload_document(file: UploadFile = File(...)):
 
 @app.get("/documents")
 def get_documents():
-    return {
-        "documents": list_stored_documents()
-    }
+    return {"documents": list_stored_documents()}
+
+
+@app.get("/documents/{filename}/preview")
+def preview_document(filename: str):
+    file_path = get_uploaded_file(filename)
+
+    try:
+        document = load_document(file_path)
+
+        return {
+            "filename": document["filename"],
+            "file_type": document["file_type"],
+            "character_count": document["character_count"],
+            "content": document["text"]
+        }
+
+    except Exception as error:
+        raise HTTPException(
+            status_code=500,
+            detail=f"Document preview failed: {str(error)}"
+        )
 
 
 @app.delete("/documents/{filename}")
 def remove_document(filename: str):
+    file_path = get_uploaded_file(filename)
 
-    safe_filename = Path(filename).name
-
-    if safe_filename != filename:
-        raise HTTPException(
-            status_code=400,
-            detail="Invalid filename."
-        )
-
-    file_path = settings.UPLOAD_DIR / safe_filename
-
-    if not file_path.exists():
-        raise HTTPException(
-            status_code=404,
-            detail="Document not found."
-        )
-
-    delete_document(safe_filename)
-    file_path.unlink()
+    delete_document(filename)
+    file_path.unlink(missing_ok=True)
 
     return {
         "message": "Document deleted successfully.",
-        "filename": safe_filename
+        "filename": filename
     }
 
 
-@app.post("/ask")
-def ask_question(request: QuestionRequest):
+# CHAT ENDPOINTS
 
-    if not request.question.strip():
+@app.post("/chats")
+def new_chat(request: ChatCreateRequest):
+    filename = request.document_filename
+
+    get_uploaded_file(filename)
+
+    available_documents = {
+        document["filename"]
+        for document in list_stored_documents()
+    }
+
+    if filename not in available_documents:
         raise HTTPException(
-            status_code=400,
-            detail="Question cannot be empty."
+            status_code=404,
+            detail="Document has not been indexed."
         )
+
+    chat = create_chat(document_filename=filename)
+
+    return {
+        "message": "Chat created successfully.",
+        "chat": chat
+    }
+
+
+@app.get("/chats")
+def get_chats():
+    return {"chats": list_chats()}
+
+
+@app.get("/chats/{chat_id}")
+def open_chat(chat_id: str):
+    chat = get_chat(chat_id)
+
+    if not chat:
+        raise HTTPException(status_code=404, detail="Chat not found.")
+
+    return {
+        "chat": chat,
+        "messages": get_chat_messages(chat_id)
+    }
+
+
+@app.patch("/chats/{chat_id}")
+def update_chat(chat_id: str, request: ChatRenameRequest):
+    title = request.title.strip()
+
+    if not title:
+        raise HTTPException(status_code=400, detail="Chat title cannot be empty.")
+
+    if len(title) > 100:
+        raise HTTPException(status_code=400, detail="Chat title is too long.")
+
+    if not get_chat(chat_id):
+        raise HTTPException(status_code=404, detail="Chat not found.")
+
+    chat = rename_chat(chat_id, title)
+
+    return {
+        "message": "Chat renamed successfully.",
+        "chat": chat
+    }
+
+
+@app.delete("/chats/{chat_id}")
+def remove_chat(chat_id: str):
+    if not get_chat(chat_id):
+        raise HTTPException(status_code=404, detail="Chat not found.")
+
+    delete_chat(chat_id)
+
+    return {"message": "Chat deleted successfully."}
+
+
+@app.post("/chats/{chat_id}/messages")
+def send_chat_message(chat_id: str, request: ChatMessageRequest):
+    question = request.question.strip()
+
+    if not question:
+        raise HTTPException(status_code=400, detail="Question cannot be empty.")
 
     if not 1 <= request.top_k <= 20:
+        raise HTTPException(status_code=400, detail="top_k must be between 1 and 20.")
+
+    chat = get_chat(chat_id)
+
+    if not chat:
+        raise HTTPException(status_code=404, detail="Chat not found.")
+
+    filename = chat["document_filename"]
+
+    get_uploaded_file(filename)
+
+    available_documents = {
+        document["filename"]
+        for document in list_stored_documents()
+    }
+
+    if filename not in available_documents:
         raise HTTPException(
-            status_code=400,
-            detail="top_k must be between 1 and 20."
+            status_code=404,
+            detail="The chat's document is no longer indexed."
         )
+
+    save_message(
+        chat_id=chat_id,
+        role="user",
+        content=question
+    )
 
     try:
         result = run_rag_pipeline(
-            question=request.question,
-            top_k=request.top_k
+            question=question,
+            top_k=request.top_k,
+            filename=filename
         )
 
-        return result
+        save_message(
+            chat_id=chat_id,
+            role="assistant",
+            content=result["answer"],
+            sources=result["sources"]
+        )
+
+        return {
+            "chat_id": chat_id,
+            "document_filename": filename,
+            **result
+        }
 
     except Exception as error:
         raise HTTPException(

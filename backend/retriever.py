@@ -5,12 +5,9 @@ from backend.vector_store import search_similar_chunks
 
 def retrieve_documents(
     query: str,
-    top_k: int = 5
+    top_k: int = 5,
+    filename: str | None = None
 ) -> list[dict]:
-    """
-    Retrieve the most relevant document chunks
-    for a user's question.
-    """
 
     if not isinstance(query, str) or not query.strip():
         raise ValueError("Search query cannot be empty.")
@@ -20,9 +17,8 @@ def retrieve_documents(
 
     query_embedding = generate_query_embedding(query)
 
-    results = search_similar_chunks(
+    return search_similar_chunks(
         query_embedding=query_embedding,
-        top_k=top_k
+        top_k=top_k,
+        filename=filename
     )
-
-    return results

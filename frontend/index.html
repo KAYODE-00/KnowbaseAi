@@ -4,50 +4,85 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta name="theme-color" content="#0b1020">
+    <meta name="theme-color" content="#713B4B">
+    <meta name="description" content="Ask questions and find answers in your documents with KnowledgeBase AI.">
     <title>KnowledgeBase AI</title>
     <link rel="stylesheet" href="style.css">
 </head>
 <body>
 
-    <div class="app">
+    <div class="app" id="app">
 
-        <aside class="sidebar">
+        <aside class="sidebar" id="sidebar">
             <div class="brand">
                 <div class="brand-icon">K</div>
-                <span>KnowledgeBase <strong>AI</strong></span>
+                <span class="brand-name">KnowledgeBase <strong>AI</strong></span>
             </div>
 
             <button class="new-chat-btn" id="newChatBtn">
-                + New conversation
+                <span class="button-icon">＋</span>
+                <span class="button-label">New conversation</span>
             </button>
 
             <div class="sidebar-section">
                 <p class="section-label">WORKSPACE</p>
-                <button class="nav-item active" data-view="chat">✦ AI Assistant</button>
-                <button class="nav-item" data-view="documents">▤ Documents</button>
+
+                <button class="nav-item active" data-view="chat" title="AI Assistant">
+                    <span class="nav-icon">✦</span>
+                    <span class="nav-label">AI Assistant</span>
+                </button>
+
+                <button class="nav-item" data-view="documents" title="Documents">
+                    <span class="nav-icon">▤</span>
+                    <span class="nav-label">Documents</span>
+                </button>
             </div>
 
-            <div class="sidebar-section documents-sidebar">
-                <p class="section-label">YOUR KNOWLEDGE BASE</p>
+            <div class="sidebar-section conversation-section">
+                <p class="section-label">CONVERSATIONS</p>
+
                 <div id="sidebarDocuments" class="sidebar-documents">
-                    <p class="empty-sidebar">No documents uploaded yet.</p>
+                    <p class="empty-sidebar">No conversations yet.</p>
                 </div>
             </div>
 
             <div class="sidebar-footer">
-                <div class="status-indicator"></div>
-                <span>KnowledgeBase AI</span>
+                <span class="status-indicator"></span>
+                <span class="footer-label">KnowledgeBase AI</span>
                 <span class="version">v1.0</span>
             </div>
         </aside>
 
+        <button
+            class="sidebar-backdrop"
+            id="sidebarBackdrop"
+            aria-label="Close navigation"
+            tabindex="-1">
+        </button>
+
         <main class="main-content">
 
             <header class="topbar">
-                <div>
-                    <p class="breadcrumb">Workspace / <span id="currentView">AI Assistant</span></p>
-                    <h2 id="pageTitle">AI Assistant</h2>
+                <div class="topbar-left">
+                    <button
+                        class="sidebar-toggle"
+                        id="sidebarToggle"
+                        type="button"
+                        aria-label="Toggle sidebar"
+                        aria-expanded="true"
+                        title="Toggle sidebar">
+                        <span></span>
+                        <span></span>
+                        <span></span>
+                    </button>
+
+                    <div class="page-heading">
+                        <p class="breadcrumb">
+                            Workspace <span>/</span>
+                            <span id="currentView">AI Assistant</span>
+                        </p>
+                        <h2 id="pageTitle">AI Assistant</h2>
+                    </div>
                 </div>
 
                 <div class="topbar-right">
@@ -62,17 +97,27 @@
 
                 <div class="chat-container">
 
+                    <div id="activeChatHeader" class="active-chat-header">
+                        <span>Select a document to start chatting.</span>
+                    </div>
+
                     <div id="welcomeScreen" class="welcome-screen">
                         <div class="welcome-icon">✦</div>
+
                         <p class="eyebrow">YOUR DOCUMENT INTELLIGENCE ASSISTANT</p>
-                        <h1>Ask your documents<br><span>anything.</span></h1>
+
+                        <h1>
+                            Ask your documents<br>
+                            <span>anything.</span>
+                        </h1>
+
                         <p class="welcome-description">
                             Upload your documents and get accurate answers
                             grounded in your own knowledge base.
                         </p>
 
                         <button class="primary-btn" id="welcomeUploadBtn">
-                            + Upload documents
+                            <span>＋</span> Upload documents
                         </button>
                     </div>
 
@@ -83,8 +128,8 @@
                             id="messageInput"
                             placeholder="Ask a question about your documents..."
                             rows="1"
-                            required
-                        ></textarea>
+                            required>
+                        </textarea>
 
                         <div class="chat-form-bottom">
                             <span>Answers are generated from your uploaded documents.</span>
@@ -99,12 +144,13 @@
 
                 <div class="documents-header">
                     <div>
+                        <p class="eyebrow">YOUR KNOWLEDGE BASE</p>
                         <h1>Your documents</h1>
-                        <p>Manage the documents in your knowledge base.</p>
+                        <p>Manage, read and chat with your uploaded files.</p>
                     </div>
 
                     <button class="primary-btn" id="uploadBtn">
-                        + Upload document
+                        ＋ Upload document
                     </button>
                 </div>
 
@@ -146,8 +192,7 @@
                 type="file"
                 id="fileInput"
                 accept=".pdf,.docx,.txt,.md"
-                hidden
-            >
+                hidden>
 
             <div id="toast" class="toast"></div>
 

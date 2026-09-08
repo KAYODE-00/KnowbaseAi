@@ -12,8 +12,8 @@ const welcomeUploadBtn = document.getElementById("welcomeUploadBtn");
 
 const chatView = document.getElementById("chatView");
 const documentsView = document.getElementById("documentsView");
-
 const welcomeScreen = document.getElementById("welcomeScreen");
+
 const documentList = document.getElementById("documentList");
 const sidebarDocuments = document.getElementById("sidebarDocuments");
 
@@ -22,28 +22,19 @@ const chunkCount = document.getElementById("chunkCount");
 const documentListCount = document.getElementById("documentListCount");
 
 const toast = document.getElementById("toast");
-
+const app = document.getElementById("app");
+const sidebarToggle = document.getElementById("sidebarToggle");
+const sidebarBackdrop = document.getElementById("sidebarBackdrop");
 let documents = [];
+let chats = [];
+let currentChat = null;
 let isSending = false;
 
 
-// TOAST NOTIFICATIONS
-
-function showToast(message) {
-    toast.textContent = message;
-    toast.classList.add("show");
-
-    setTimeout(() => {
-        toast.classList.remove("show");
-    }, 3000);
-}
-
-
-// API REQUEST HELPER
+// API REQUEST
 
 async function apiRequest(endpoint, options = {}) {
     const response = await fetch(`${API_URL}${endpoint}`, options);
-
     const data = await response.json().catch(() => ({}));
 
     if (!response.ok) {
@@ -53,23 +44,82 @@ async function apiRequest(endpoint, options = {}) {
     return data;
 }
 
-
-// API CONNECTION CHECK
-
-async function checkConnection() {
-    try {
-        await apiRequest("/health");
-        console.log("KnowledgeBase AI API connected.");
-    } catch (error) {
-        console.error("API connection failed:", error);
-        showToast("Cannot connect to the backend.");
-    }
+function jsonOptions(method, body) {
+    return {
+        method,
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body)
+    };
 }
 
+
+// NOTIFICATIONS
+
+function showToast(message) {
+    if (!toast) return;
+
+    toast.textContent = message;
+    toast.classList.add("show");
+
+    setTimeout(() => toast.classList.remove("show"), 3000);
+}
+
+
+// HELPERS
+
+function escapeHTML(value) {
+    return String(value).replace(/[&<>"']/g, character => ({
+        "&": "&amp;",
+        "<": "&lt;",
+        ">": "&gt;",
+        '"': "&quot;",
+        "'": "&#039;"
+    })[character]);
+}
+
+function displayFilename(filename) {
+    // Uploaded files have a UUID prefix. Keep the real filename for API calls.
+    return filename.replace(/^[a-f0-9]{32}_/i, "");
+}
+
+function scrollMessagesToBottom() {
+    messagesContainer.scrollTop = messagesContainer.scrollHeight;
+}
+// RESPONSIVE SIDEBAR
+
+function closeMobileSidebar() {
+    app.classList.remove("sidebar-open");
+}
+
+sidebarToggle.addEventListener("click", () => {
+    if (window.matchMedia("(max-width: 700px)").matches) {
+        app.classList.toggle("sidebar-open");
+    } else {
+        app.classList.toggle("sidebar-collapsed");
+    }
+
+    sidebarToggle.setAttribute(
+        "aria-expanded",
+        String(
+            window.matchMedia("(max-width: 700px)").matches
+                ? app.classList.contains("sidebar-open")
+                : !app.classList.contains("sidebar-collapsed")
+        )
+    );
+});
+
+sidebarBackdrop.addEventListener("click", closeMobileSidebar);
+
+document.addEventListener("keydown", event => {
+    if (event.key === "Escape") {
+        closeMobileSidebar();
+    }
+});
 
 // NAVIGATION
 
 function switchView(view) {
+    closeMobileSidebar();
     const isChat = view === "chat";
 
     chatView.classList.toggle("active", isChat);
@@ -82,17 +132,15 @@ function switchView(view) {
         isChat ? "AI Assistant" : "Documents";
 
     document.querySelectorAll(".nav-item").forEach(button => {
-        button.classList.toggle(
-            "active",
-            button.dataset.view === view
-        );
+        button.classList.toggle("active", button.dataset.view === view);
     });
 
-    if (!isChat) {
+    if (isChat) {
+        loadChats();
+    } else {
         loadDocuments();
     }
 }
-
 
 document.querySelectorAll(".nav-item").forEach(button => {
     button.addEventListener("click", () => {
@@ -100,11 +148,20 @@ document.querySelectorAll(".nav-item").forEach(button => {
     });
 });
 
+
+// NEW CHAT BUTTON
+
 document.getElementById("newChatBtn").addEventListener("click", () => {
+    currentChat = null;
+
     messagesContainer.innerHTML = "";
-    welcomeScreen.style.display = "block";
     messageInput.value = "";
+    welcomeScreen.style.display = "block";
+
+    updateChatHeader(null);
     switchView("chat");
+
+    showToast("Choose a document to start a new chat.");
 });
 
 
@@ -117,10 +174,8 @@ function openFilePicker() {
 uploadBtn.addEventListener("click", openFilePicker);
 welcomeUploadBtn.addEventListener("click", openFilePicker);
 
-
 fileInput.addEventListener("change", async () => {
     const file = fileInput.files[0];
-
     if (!file) return;
 
     const formData = new FormData();
@@ -139,6 +194,7 @@ fileInput.addEventListener("change", async () => {
         fileInput.value = "";
 
         await loadDocuments();
+        switchView("documents");
 
     } catch (error) {
         showToast(error.message);
@@ -154,7 +210,6 @@ async function loadDocuments() {
         const result = await apiRequest("/documents");
 
         documents = result.documents || [];
-
         renderDocuments();
 
     } catch (error) {
@@ -174,10 +229,11 @@ function renderDocuments() {
 
     documentCount.textContent = documents.length;
     chunkCount.textContent = totalChunks;
+
     documentListCount.textContent =
         `${documents.length} file${documents.length === 1 ? "" : "s"}`;
 
-    if (documents.length === 0) {
+    if (!documents.length) {
         documentList.innerHTML = `
             <div class="empty-documents">
                 <div>▤</div>
@@ -185,11 +241,6 @@ function renderDocuments() {
                 <p>Upload PDF, DOCX, TXT or Markdown files to get started.</p>
             </div>
         `;
-
-        sidebarDocuments.innerHTML = `
-            <p class="empty-sidebar">No documents uploaded yet.</p>
-        `;
-
         return;
     }
 
@@ -198,38 +249,117 @@ function renderDocuments() {
             <div class="file-icon">▤</div>
 
             <div class="document-info">
-                <strong>${escapeHTML(document.filename)}</strong>
+                <strong>${escapeHTML(displayFilename(document.filename))}</strong>
                 <span>${document.chunks} text chunks indexed</span>
             </div>
 
-            <button
-                class="delete-btn"
-                data-filename="${encodeURIComponent(document.filename)}"
-            >
-                Delete
-            </button>
-        </div>
-    `).join("");
+            <div class="document-actions">
+                <button
+                    class="preview-btn"
+                    data-filename="${encodeURIComponent(document.filename)}"
+                >Read</button>
 
-    sidebarDocuments.innerHTML = documents.map(document => `
-        <div class="sidebar-document">
-            <span>▤</span>
-            <span>${escapeHTML(document.filename)}</span>
+                <button
+                    class="start-chat-btn"
+                    data-filename="${encodeURIComponent(document.filename)}"
+                >Chat</button>
+
+                <button
+                    class="delete-btn"
+                    data-filename="${encodeURIComponent(document.filename)}"
+                >Delete</button>
+            </div>
         </div>
     `).join("");
 }
 
 
-// DELETE DOCUMENT
+// DOCUMENT ACTIONS
 
 documentList.addEventListener("click", async event => {
-    const button = event.target.closest(".delete-btn");
+    const previewButton = event.target.closest(".preview-btn");
+    const chatButton = event.target.closest(".start-chat-btn");
+    const deleteButton = event.target.closest(".delete-btn");
 
-    if (!button) return;
+    if (previewButton) {
+        const filename = decodeURIComponent(previewButton.dataset.filename);
+        await previewDocument(filename);
+    }
 
-    const filename = decodeURIComponent(button.dataset.filename);
+    if (chatButton) {
+        const filename = decodeURIComponent(chatButton.dataset.filename);
+        await createChat(filename);
+    }
 
-    if (!confirm(`Delete ${filename}?`)) return;
+    if (deleteButton) {
+        const filename = decodeURIComponent(deleteButton.dataset.filename);
+        await removeDocument(filename);
+    }
+});
+
+
+// DOCUMENT PREVIEW
+
+async function previewDocument(filename) {
+    try {
+        const preview = await apiRequest(
+            `/documents/${encodeURIComponent(filename)}/preview`
+        );
+
+        const modal = documentPreviewModal();
+
+        modal.querySelector(".preview-title").textContent =
+            displayFilename(preview.filename);
+
+        modal.querySelector(".preview-content").textContent =
+            preview.content || "No readable text found.";
+
+        modal.classList.add("show");
+
+    } catch (error) {
+        showToast(error.message);
+    }
+}
+
+function documentPreviewModal() {
+    let modal = document.getElementById("documentPreviewModal");
+
+    if (modal) return modal;
+
+    modal = document.createElement("div");
+    modal.id = "documentPreviewModal";
+    modal.className = "preview-modal";
+
+    modal.innerHTML = `
+        <div class="preview-panel">
+            <div class="preview-heading">
+                <strong class="preview-title">Document preview</strong>
+                <button class="close-preview">✕</button>
+            </div>
+            <pre class="preview-content"></pre>
+        </div>
+    `;
+
+    document.body.appendChild(modal);
+
+    modal.querySelector(".close-preview").addEventListener("click", () => {
+        modal.classList.remove("show");
+    });
+
+    modal.addEventListener("click", event => {
+        if (event.target === modal) {
+            modal.classList.remove("show");
+        }
+    });
+
+    return modal;
+}
+
+
+// DELETE DOCUMENT
+
+async function removeDocument(filename) {
+    if (!confirm(`Delete ${displayFilename(filename)}?`)) return;
 
     try {
         await apiRequest(
@@ -237,56 +367,266 @@ documentList.addEventListener("click", async event => {
             { method: "DELETE" }
         );
 
-        showToast("Document deleted successfully.");
+        // Refresh chats too, since some may refer to this document.
+        if (currentChat?.document_filename === filename) {
+            currentChat = null;
+            messagesContainer.innerHTML = "";
+            welcomeScreen.style.display = "block";
+            updateChatHeader(null);
+        }
 
         await loadDocuments();
+        await loadChats();
+
+        showToast("Document deleted successfully.");
 
     } catch (error) {
         showToast(error.message);
     }
-});
-
-
-// ESCAPE HTML
-
-function escapeHTML(value) {
-    return String(value).replace(/[&<>"']/g, character => {
-        const entities = {
-            "&": "&amp;",
-            "<": "&lt;",
-            ">": "&gt;",
-            '"': "&quot;",
-            "'": "&#039;"
-        };
-
-        return entities[character];
-    });
 }
 
 
-// CHAT MESSAGE RENDERING
+// CHAT HEADER
+
+function updateChatHeader(chat) {
+    const header = document.getElementById("activeChatHeader");
+
+    if (!chat) {
+        header.innerHTML = `
+            <span>Select a document to start chatting.</span>
+        `;
+        return;
+    }
+
+    header.innerHTML = `
+        <div>
+            <strong>${escapeHTML(chat.title)}</strong>
+            <span>
+                Document: ${escapeHTML(
+                    displayFilename(chat.document_filename)
+                )}
+            </span>
+        </div>
+
+        <button id="renameActiveChatBtn" type="button">
+            Rename
+        </button>
+    `;
+
+    document.getElementById("renameActiveChatBtn")
+        .addEventListener("click", () => {
+            renameChat(chat.id, chat.title);
+        });
+}
+
+
+// CREATE CHAT
+
+async function createChat(filename) {
+    try {
+        const result = await apiRequest("/chats", jsonOptions("POST", {
+            document_filename: filename
+        }));
+
+        currentChat = result.chat;
+
+        await loadChats();
+        await openChat(currentChat.id);
+
+        switchView("chat");
+        showToast("New document chat created.");
+
+    } catch (error) {
+        showToast(error.message);
+    }
+}
+
+
+// LOAD CHATS
+
+async function loadChats() {
+    try {
+        const result = await apiRequest("/chats");
+
+        chats = result.chats || [];
+        renderChats();
+
+    } catch (error) {
+        console.error("Chat loading failed:", error);
+    }
+}
+
+
+// RENDER SIDEBAR CHAT LIST
+
+function renderChats() {
+    if (!sidebarDocuments) return;
+
+    if (!chats.length) {
+        sidebarDocuments.innerHTML = `
+            <p class="empty-sidebar">No conversations yet. Start one from Documents.</p>
+        `;
+        return;
+    }
+
+    sidebarDocuments.innerHTML = chats.map(chat => `
+        <div class="sidebar-document chat-sidebar-item
+            ${currentChat?.id === chat.id ? "selected" : ""}"
+            data-chat-id="${escapeHTML(chat.id)}">
+
+            <button class="open-chat-btn" data-chat-id="${escapeHTML(chat.id)}">
+                <span>▤</span>
+                <span class="chat-sidebar-info">
+                    <strong>${escapeHTML(chat.title)}</strong>
+                    <small>${escapeHTML(displayFilename(chat.document_filename))}</small>
+                </span>
+            </button>
+
+            <button class="chat-menu-btn" data-chat-id="${escapeHTML(chat.id)}"
+                title="Chat options">⋯</button>
+        </div>
+    `).join("");
+}
+
+sidebarDocuments.addEventListener("click", async event => {
+    const openButton = event.target.closest(".open-chat-btn");
+    const menuButton = event.target.closest(".chat-menu-btn");
+
+    if (openButton) {
+        await openChat(openButton.dataset.chatId);
+    }
+
+    if (menuButton) {
+        const chatId = menuButton.dataset.chatId;
+
+        const action = prompt(
+            "Type R to rename this chat or D to delete it."
+        );
+
+        if (action?.toLowerCase() === "r") {
+            const chat = chats.find(item => item.id === chatId);
+            if (chat) await renameChat(chatId, chat.title);
+        }
+
+        if (action?.toLowerCase() === "d") {
+            await removeChat(chatId);
+        }
+    }
+});
+
+
+// OPEN CHAT
+
+async function openChat(chatId) {
+    try {
+        const result = await apiRequest(`/chats/${encodeURIComponent(chatId)}`);
+
+        currentChat = result.chat;
+
+        messagesContainer.innerHTML = "";
+        welcomeScreen.style.display = "none";
+
+        updateChatHeader(currentChat);
+
+        (result.messages || []).forEach(message => {
+            addMessage(
+                message.content,
+                message.role === "user" ? "user" : "assistant",
+                message.sources || []
+            );
+        });
+
+        renderChats();
+        switchView("chat");
+        scrollMessagesToBottom();
+
+    } catch (error) {
+        showToast(error.message);
+    }
+}
+
+
+// RENAME CHAT
+
+async function renameChat(chatId, oldTitle) {
+    const title = prompt("Enter a new chat name:", oldTitle);
+
+    if (title === null) return;
+
+    if (!title.trim()) {
+        showToast("Chat name cannot be empty.");
+        return;
+    }
+
+    try {
+        const result = await apiRequest(
+            `/chats/${encodeURIComponent(chatId)}`,
+            jsonOptions("PATCH", { title: title.trim() })
+        );
+
+        if (currentChat?.id === chatId) {
+            currentChat = result.chat;
+            updateChatHeader(currentChat);
+        }
+
+        await loadChats();
+        showToast("Chat renamed successfully.");
+
+    } catch (error) {
+        showToast(error.message);
+    }
+}
+
+
+// DELETE CHAT
+
+async function removeChat(chatId) {
+    if (!confirm("Delete this conversation?")) return;
+
+    try {
+        await apiRequest(
+            `/chats/${encodeURIComponent(chatId)}`,
+            { method: "DELETE" }
+        );
+
+        if (currentChat?.id === chatId) {
+            currentChat = null;
+            messagesContainer.innerHTML = "";
+            welcomeScreen.style.display = "block";
+            updateChatHeader(null);
+        }
+
+        await loadChats();
+        showToast("Conversation deleted.");
+
+    } catch (error) {
+        showToast(error.message);
+    }
+}
+
+
+// MESSAGE RENDERING
 
 function addMessage(content, type, sources = []) {
     const message = document.createElement("div");
-
     message.className = `message ${type}`;
-    message.textContent = content;
 
-    if (sources.length > 0) {
+    const text = document.createElement("div");
+    text.textContent = content;
+    message.appendChild(text);
+
+    if (sources.length) {
         const sourceContainer = document.createElement("div");
         sourceContainer.className = "sources";
 
         const heading = document.createElement("strong");
         heading.textContent = "Sources";
-
         sourceContainer.appendChild(heading);
 
         sources.forEach(source => {
             const item = document.createElement("div");
-
             item.textContent =
-                `${source.filename} — Chunk ${source.chunk_index}`;
-
+                `${displayFilename(source.filename)} — Chunk ${source.chunk_index}`;
             sourceContainer.appendChild(item);
         });
 
@@ -294,14 +634,13 @@ function addMessage(content, type, sources = []) {
     }
 
     messagesContainer.appendChild(message);
-
-    messagesContainer.scrollTop = messagesContainer.scrollHeight;
+    scrollMessagesToBottom();
 
     return message;
 }
 
 
-// ASK KNOWLEDGEBASE AI
+// SEND CHAT MESSAGE
 
 chatForm.addEventListener("submit", async event => {
     event.preventDefault();
@@ -310,10 +649,15 @@ chatForm.addEventListener("submit", async event => {
 
     if (!question || isSending) return;
 
+    if (!currentChat) {
+        showToast("Start a chat from the Documents page first.");
+        switchView("documents");
+        return;
+    }
+
     welcomeScreen.style.display = "none";
 
     addMessage(question, "user");
-
     messageInput.value = "";
 
     isSending = true;
@@ -321,37 +665,28 @@ chatForm.addEventListener("submit", async event => {
     sendBtn.textContent = "Thinking...";
 
     const loadingMessage = addMessage(
-        "Searching your documents and generating an answer...",
+        "Searching this document and generating an answer...",
         "assistant"
     );
 
     try {
-        const result = await apiRequest("/ask", {
-            method: "POST",
-            headers: {
-                "Content-Type": "application/json"
-            },
-            body: JSON.stringify({
+        const result = await apiRequest(
+            `/chats/${encodeURIComponent(currentChat.id)}/messages`,
+            jsonOptions("POST", {
                 question,
                 top_k: 5
             })
-        });
+        );
 
         loadingMessage.remove();
 
-        addMessage(
-            result.answer,
-            "assistant",
-            result.sources || []
-        );
+        addMessage(result.answer, "assistant", result.sources || []);
+
+        await loadChats();
 
     } catch (error) {
         loadingMessage.remove();
-
-        addMessage(
-            `Error: ${error.message}`,
-            "assistant error"
-        );
+        addMessage(`Error: ${error.message}`, "assistant error");
 
     } finally {
         isSending = false;
@@ -366,17 +701,29 @@ chatForm.addEventListener("submit", async event => {
 
 messageInput.addEventListener("input", () => {
     messageInput.style.height = "auto";
-
     messageInput.style.height =
         `${Math.min(messageInput.scrollHeight, 150)}px`;
 });
 
 
-// INITIALIZE APPLICATION
+// INITIALIZE
 
 async function initializeApp() {
-    await checkConnection();
-    await loadDocuments();
+    try {
+        await apiRequest("/health");
+        console.log("KnowledgeBase AI API connected.");
+
+        await loadDocuments();
+        await loadChats();
+
+        if (chats.length) {
+            await openChat(chats[0].id);
+        }
+
+    } catch (error) {
+        console.error("Initialization failed:", error);
+        showToast("Cannot connect to the backend.");
+    }
 }
 
 initializeApp();

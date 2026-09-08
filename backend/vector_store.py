@@ -13,12 +13,7 @@ collection = client.get_or_create_collection(
 )
 
 
-def store_chunks(
-    filename: str,
-    chunks: list[str],
-    embeddings: list[list[float]]
-) -> int:
-
+def store_chunks(filename, chunks, embeddings):
     if len(chunks) != len(embeddings):
         raise ValueError("Chunks and embeddings must have the same length.")
 
@@ -45,22 +40,23 @@ def store_chunks(
     return len(chunks)
 
 
-def search_similar_chunks(
-    query_embedding: list[float],
-    top_k: int = 5
-) -> list[dict]:
-
+def search_similar_chunks(query_embedding, top_k=5, filename=None):
     if not query_embedding:
         raise ValueError("Query embedding cannot be empty.")
 
     if top_k <= 0:
         raise ValueError("top_k must be greater than zero.")
 
-    results = collection.query(
-        query_embeddings=[query_embedding],
-        n_results=top_k,
-        include=["documents", "metadatas", "distances"]
-    )
+    query_options = {
+        "query_embeddings": [query_embedding],
+        "n_results": top_k,
+        "include": ["documents", "metadatas", "distances"]
+    }
+
+    if filename:
+        query_options["where"] = {"filename": filename}
+
+    results = collection.query(**query_options)
 
     matches = []
 
@@ -74,16 +70,15 @@ def search_similar_chunks(
     return matches
 
 
-def delete_document(filename: str) -> None:
+def delete_document(filename):
     collection.delete(where={"filename": filename})
 
 
-def get_collection_count() -> int:
+def get_collection_count():
     return collection.count()
 
 
-def list_stored_documents() -> list[dict]:
-
+def list_stored_documents():
     results = collection.get(include=["metadatas"])
 
     documents = {}

@@ -28,6 +28,11 @@ const sidebarBackdrop = document.getElementById("sidebarBackdrop");
 let documents = [];
 let chats = [];
 let currentChat = null;
+const STORAGE_KEYS = {
+    activeChat: "knowledgebase_active_chat",
+    activeView: "knowledgebase_active_view",
+    sidebarCollapsed: "knowledgebase_sidebar_collapsed"
+};
 let isSending = false;
 
 
@@ -432,7 +437,7 @@ async function createChat(filename) {
 
         await loadChats();
         await openChat(currentChat.id);
-
+localStorage.setItem(STORAGE_KEYS.activeChat, chatId);
         switchView("chat");
         showToast("New document chat created.");
 
@@ -716,8 +721,21 @@ async function initializeApp() {
         await loadDocuments();
         await loadChats();
 
-        if (chats.length) {
+        const savedChatId = localStorage.getItem(
+            STORAGE_KEYS.activeChat
+        );
+
+        const savedChatExists = chats.some(
+            chat => chat.id === savedChatId
+        );
+
+        if (savedChatExists) {
+            await openChat(savedChatId);
+        } else if (chats.length) {
             await openChat(chats[0].id);
+        } else {
+            currentChatId = null;
+            updateChatHeader(null);
         }
 
     } catch (error) {

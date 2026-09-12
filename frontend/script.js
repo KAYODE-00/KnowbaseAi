@@ -1,4 +1,3 @@
-
 const API_URL = "http://127.0.0.1:8000";
 
 const chatForm = document.getElementById("chatForm");
@@ -25,15 +24,26 @@ const toast = document.getElementById("toast");
 const app = document.getElementById("app");
 const sidebarToggle = document.getElementById("sidebarToggle");
 const sidebarBackdrop = document.getElementById("sidebarBackdrop");
+
 let documents = [];
 let chats = [];
 let currentChat = null;
+let isSending = false;
+
 const STORAGE_KEYS = {
     activeChat: "knowledgebase_active_chat",
     activeView: "knowledgebase_active_view",
     sidebarCollapsed: "knowledgebase_sidebar_collapsed"
 };
-let isSending = false;
+
+// Restore desktop sidebar state.
+const savedSidebarState = localStorage.getItem(
+    STORAGE_KEYS.sidebarCollapsed
+);
+
+if (savedSidebarState === "true") {
+    app.classList.add("sidebar-collapsed");
+}
 
 
 // API REQUEST
@@ -83,13 +93,14 @@ function escapeHTML(value) {
 }
 
 function displayFilename(filename) {
-    // Uploaded files have a UUID prefix. Keep the real filename for API calls.
     return filename.replace(/^[a-f0-9]{32}_/i, "");
 }
 
 function scrollMessagesToBottom() {
     messagesContainer.scrollTop = messagesContainer.scrollHeight;
 }
+
+
 // RESPONSIVE SIDEBAR
 
 function closeMobileSidebar() {
@@ -97,16 +108,23 @@ function closeMobileSidebar() {
 }
 
 sidebarToggle.addEventListener("click", () => {
-    if (window.matchMedia("(max-width: 700px)").matches) {
+    const isMobile = window.matchMedia("(max-width: 700px)").matches;
+
+    if (isMobile) {
         app.classList.toggle("sidebar-open");
     } else {
         app.classList.toggle("sidebar-collapsed");
+
+        localStorage.setItem(
+            STORAGE_KEYS.sidebarCollapsed,
+            String(app.classList.contains("sidebar-collapsed"))
+        );
     }
 
     sidebarToggle.setAttribute(
         "aria-expanded",
         String(
-            window.matchMedia("(max-width: 700px)").matches
+            isMobile
                 ? app.classList.contains("sidebar-open")
                 : !app.classList.contains("sidebar-collapsed")
         )
@@ -121,11 +139,15 @@ document.addEventListener("keydown", event => {
     }
 });
 
+
 // NAVIGATION
 
 function switchView(view) {
     closeMobileSidebar();
+
     const isChat = view === "chat";
+
+    localStorage.setItem(STORAGE_KEYS.activeView, view);
 
     chatView.classList.toggle("active", isChat);
     documentsView.classList.toggle("active", !isChat);
@@ -158,6 +180,8 @@ document.querySelectorAll(".nav-item").forEach(button => {
 
 document.getElementById("newChatBtn").addEventListener("click", () => {
     currentChat = null;
+
+    localStorage.removeItem(STORAGE_KEYS.activeChat);
 
     messagesContainer.innerHTML = "";
     messageInput.value = "";
@@ -372,9 +396,11 @@ async function removeDocument(filename) {
             { method: "DELETE" }
         );
 
-        // Refresh chats too, since some may refer to this document.
         if (currentChat?.document_filename === filename) {
             currentChat = null;
+
+            localStorage.removeItem(STORAGE_KEYS.activeChat);
+
             messagesContainer.innerHTML = "";
             welcomeScreen.style.display = "block";
             updateChatHeader(null);
@@ -437,7 +463,7 @@ async function createChat(filename) {
 
         await loadChats();
         await openChat(currentChat.id);
-localStorage.setItem(STORAGE_KEYS.activeChat, chatId);
+
         switchView("chat");
         showToast("New document chat created.");
 
@@ -528,6 +554,8 @@ async function openChat(chatId) {
 
         currentChat = result.chat;
 
+        localStorage.setItem(STORAGE_KEYS.activeChat, chatId);
+
         messagesContainer.innerHTML = "";
         welcomeScreen.style.display = "none";
 
@@ -596,6 +624,9 @@ async function removeChat(chatId) {
 
         if (currentChat?.id === chatId) {
             currentChat = null;
+
+            localStorage.removeItem(STORAGE_KEYS.activeChat);
+
             messagesContainer.innerHTML = "";
             welcomeScreen.style.display = "block";
             updateChatHeader(null);
@@ -731,12 +762,23 @@ async function initializeApp() {
 
         if (savedChatExists) {
             await openChat(savedChatId);
+
         } else if (chats.length) {
             await openChat(chats[0].id);
+
         } else {
-            currentChatId = null;
+            currentChat = null;
+            localStorage.removeItem(STORAGE_KEYS.activeChat);
             updateChatHeader(null);
         }
+
+        const savedView = localStorage.getItem(
+            STORAGE_KEYS.activeView
+        );
+
+        switchView(
+            savedView === "documents" ? "documents" : "chat"
+        );
 
     } catch (error) {
         console.error("Initialization failed:", error);

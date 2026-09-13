@@ -1,4 +1,3 @@
-
 from backend.config import settings
 
 
@@ -8,7 +7,12 @@ def chunk_text(
     chunk_overlap: int | None = None,
 ) -> list[str]:
 
-    chunk_size = chunk_size or settings.CHUNK_SIZE
+    chunk_size = (
+        chunk_size
+        if chunk_size is not None
+        else settings.CHUNK_SIZE
+    )
+
     chunk_overlap = (
         chunk_overlap
         if chunk_overlap is not None

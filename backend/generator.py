@@ -12,7 +12,7 @@ def generate_answer(
     Generate an answer using retrieved document context.
     """
 
-    if not query.strip():
+    if not isinstance(query, str) or not query.strip():
         raise ValueError("Question cannot be empty.")
 
     if not retrieved_chunks:

@@ -1,4 +1,5 @@
 
+import uuid
 from pathlib import Path
 
 from fastapi import FastAPI, UploadFile, File, HTTPException
@@ -60,12 +61,18 @@ def get_uploaded_file(filename: str) -> Path:
     safe_filename = Path(filename).name
 
     if safe_filename != filename:
-        raise HTTPException(status_code=400, detail="Invalid filename.")
+        raise HTTPException(
+            status_code=400,
+            detail="Invalid filename."
+        )
 
     file_path = settings.UPLOAD_DIR / safe_filename
 
     if not file_path.is_file():
-        raise HTTPException(status_code=404, detail="Document not found.")
+        raise HTTPException(
+            status_code=404,
+            detail="Document not found."
+        )
 
     return file_path
 
@@ -91,25 +98,44 @@ def health_check():
 @app.post("/documents/upload")
 async def upload_document(file: UploadFile = File(...)):
     if not file.filename:
-        raise HTTPException(status_code=400, detail="No filename provided.")
+        raise HTTPException(
+            status_code=400,
+            detail="No filename provided."
+        )
 
     original_name = Path(file.filename).name
-    extension = Path(original_name).suffix.lower()
 
+    if original_name != file.filename or original_name in {".", ".."}:
+        raise HTTPException(
+            status_code=400,
+            detail="Invalid filename."
+        )
+
+    extension = Path(original_name).suffix.lower()
     allowed_extensions = {".pdf", ".docx", ".txt", ".md"}
 
     if extension not in allowed_extensions:
-        raise HTTPException(status_code=400, detail="Unsupported file format.")
+        raise HTTPException(
+            status_code=400,
+            detail="Unsupported file format."
+        )
 
-    content = await file.read()
+    max_size = 20 * 1024 * 1024
+    content = await file.read(max_size + 1)
 
     if not content:
-        raise HTTPException(status_code=400, detail="Uploaded file is empty.")
+        raise HTTPException(
+            status_code=400,
+            detail="Uploaded file is empty."
+        )
 
-    if len(content) > 20 * 1024 * 1024:
-        raise HTTPException(status_code=413, detail="File exceeds the 20 MB upload limit.")
+    if len(content) > max_size:
+        raise HTTPException(
+            status_code=413,
+            detail="File exceeds the 20 MB upload limit."
+        )
 
-    stored_name = f"{__import__('uuid').uuid4().hex}_{original_name}"
+    stored_name = f"{uuid.uuid4().hex}_{original_name}"
     file_path = settings.UPLOAD_DIR / stored_name
 
     try:
@@ -122,12 +148,16 @@ async def upload_document(file: UploadFile = File(...)):
             **result
         }
 
-    except Exception as error:
+    except Exception:
         file_path.unlink(missing_ok=True)
+
         raise HTTPException(
             status_code=500,
-            detail=f"Document processing failed: {str(error)}"
+            detail="Document processing failed. Please try again."
         )
+
+    finally:
+        await file.close()
 
 
 @app.get("/documents")
@@ -149,10 +179,10 @@ def preview_document(filename: str):
             "content": document["text"]
         }
 
-    except Exception as error:
+    except Exception:
         raise HTTPException(
             status_code=500,
-            detail=f"Document preview failed: {str(error)}"
+            detail="Document preview failed. Please try again."
         )
 
 
@@ -206,7 +236,10 @@ def open_chat(chat_id: str):
     chat = get_chat(chat_id)
 
     if not chat:
-        raise HTTPException(status_code=404, detail="Chat not found.")
+        raise HTTPException(
+            status_code=404,
+            detail="Chat not found."
+        )
 
     return {
         "chat": chat,
@@ -219,13 +252,22 @@ def update_chat(chat_id: str, request: ChatRenameRequest):
     title = request.title.strip()
 
     if not title:
-        raise HTTPException(status_code=400, detail="Chat title cannot be empty.")
+        raise HTTPException(
+            status_code=400,
+            detail="Chat title cannot be empty."
+        )
 
     if len(title) > 100:
-        raise HTTPException(status_code=400, detail="Chat title is too long.")
+        raise HTTPException(
+            status_code=400,
+            detail="Chat title is too long."
+        )
 
     if not get_chat(chat_id):
-        raise HTTPException(status_code=404, detail="Chat not found.")
+        raise HTTPException(
+            status_code=404,
+            detail="Chat not found."
+        )
 
     chat = rename_chat(chat_id, title)
 
@@ -238,11 +280,16 @@ def update_chat(chat_id: str, request: ChatRenameRequest):
 @app.delete("/chats/{chat_id}")
 def remove_chat(chat_id: str):
     if not get_chat(chat_id):
-        raise HTTPException(status_code=404, detail="Chat not found.")
+        raise HTTPException(
+            status_code=404,
+            detail="Chat not found."
+        )
 
     delete_chat(chat_id)
 
-    return {"message": "Chat deleted successfully."}
+    return {
+        "message": "Chat deleted successfully."
+    }
 
 
 @app.post("/chats/{chat_id}/messages")
@@ -250,15 +297,24 @@ def send_chat_message(chat_id: str, request: ChatMessageRequest):
     question = request.question.strip()
 
     if not question:
-        raise HTTPException(status_code=400, detail="Question cannot be empty.")
+        raise HTTPException(
+            status_code=400,
+            detail="Question cannot be empty."
+        )
 
     if not 1 <= request.top_k <= 20:
-        raise HTTPException(status_code=400, detail="top_k must be between 1 and 20.")
+        raise HTTPException(
+            status_code=400,
+            detail="top_k must be between 1 and 20."
+        )
 
     chat = get_chat(chat_id)
 
     if not chat:
-        raise HTTPException(status_code=404, detail="Chat not found.")
+        raise HTTPException(
+            status_code=404,
+            detail="Chat not found."
+        )
 
     filename = chat["document_filename"]
 
@@ -301,8 +357,8 @@ def send_chat_message(chat_id: str, request: ChatMessageRequest):
             **result
         }
 
-    except Exception as error:
+    except Exception:
         raise HTTPException(
             status_code=500,
-            detail=f"Question processing failed: {str(error)}"
+            detail="Question processing failed. Please try again."
         )

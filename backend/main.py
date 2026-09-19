@@ -34,7 +34,7 @@ app = FastAPI(
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
+    allow_origins=settings.CORS_ORIGINS,
     allow_credentials=False,
     allow_methods=["*"],
     allow_headers=["*"]
@@ -120,7 +120,7 @@ async def upload_document(file: UploadFile = File(...)):
             detail="Unsupported file format."
         )
 
-    max_size = 20 * 1024 * 1024
+    max_size = settings.MAX_UPLOAD_SIZE_MB * 1024 * 1024
     content = await file.read(max_size + 1)
 
     if not content:
@@ -362,3 +362,6 @@ def send_chat_message(chat_id: str, request: ChatMessageRequest):
             status_code=500,
             detail="Question processing failed. Please try again."
         )
+
+
+

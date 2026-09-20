@@ -3,10 +3,8 @@ from pathlib import Path
 
 from dotenv import load_dotenv
 
-# Project root directory
 BASE_DIR = Path(__file__).resolve().parent.parent
 
-# Load environment variables
 load_dotenv(BASE_DIR / ".env")
 
 
@@ -45,10 +43,7 @@ class Settings:
             "CHUNK_OVERLAP must be non-negative and smaller than CHUNK_SIZE."
         )
 
-    MAX_UPLOAD_SIZE_MB = get_int_setting(
-        "MAX_UPLOAD_SIZE_MB",
-        20
-    )
+    MAX_UPLOAD_SIZE_MB = get_int_setting("MAX_UPLOAD_SIZE_MB", 20)
 
     if MAX_UPLOAD_SIZE_MB <= 0:
         raise ValueError("MAX_UPLOAD_SIZE_MB must be greater than zero.")
@@ -62,14 +57,30 @@ class Settings:
         if origin.strip()
     ]
 
-    CHROMA_DB_PATH = os.getenv(
-        "CHROMA_DB_PATH",
-        "./chroma_db"
-    )
+    # Persistent storage root.
+    # Defaults to the project root for local development.
+    STORAGE_DIR = Path(
+        os.getenv("STORAGE_DIR", str(BASE_DIR))
+    ).expanduser()
 
-    UPLOAD_DIR = BASE_DIR / "uploads"
+    if not STORAGE_DIR.is_absolute():
+        STORAGE_DIR = BASE_DIR / STORAGE_DIR
 
-    VECTOR_DB_DIR = BASE_DIR / CHROMA_DB_PATH
+    UPLOAD_DIR = STORAGE_DIR / "uploads"
+
+    CHROMA_DB_PATH = Path(
+        os.getenv("CHROMA_DB_PATH", "chroma_db")
+    ).expanduser()
+
+    if not CHROMA_DB_PATH.is_absolute():
+        CHROMA_DB_PATH = STORAGE_DIR / CHROMA_DB_PATH
+
+    VECTOR_DB_DIR = CHROMA_DB_PATH
 
 
 settings = Settings()
+
+# Ensure storage directories exist.
+settings.STORAGE_DIR.mkdir(parents=True, exist_ok=True)
+settings.UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
+settings.VECTOR_DB_DIR.mkdir(parents=True, exist_ok=True)

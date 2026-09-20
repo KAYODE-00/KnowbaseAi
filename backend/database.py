@@ -1,12 +1,11 @@
-
 import sqlite3
 import json
 import uuid
 
 from datetime import datetime, timezone
-from backend.config import BASE_DIR
+from backend.config import settings
 
-DB_PATH = BASE_DIR / "knowledgebase.db"
+DB_PATH = settings.STORAGE_DIR / "knowledgebase.db"
 
 
 def get_connection():
@@ -17,6 +16,8 @@ def get_connection():
 
 def initialize_database():
     with get_connection() as connection:
+        connection.execute("PRAGMA foreign_keys = ON")
+
         connection.executescript("""
             CREATE TABLE IF NOT EXISTS chats (
                 id TEXT PRIMARY KEY,
@@ -46,7 +47,8 @@ def create_chat(document_filename: str, title: str = "New chat"):
     with get_connection() as connection:
         connection.execute(
             """
-            INSERT INTO chats (id, title, document_filename, created_at, updated_at)
+            INSERT INTO chats
+            (id, title, document_filename, created_at, updated_at)
             VALUES (?, ?, ?, ?, ?)
             """,
             (chat_id, title, document_filename, now, now)
@@ -93,10 +95,12 @@ def rename_chat(chat_id: str, title: str):
 def delete_chat(chat_id: str):
     with get_connection() as connection:
         connection.execute("PRAGMA foreign_keys = ON")
+
         connection.execute(
             "DELETE FROM messages WHERE chat_id = ?",
             (chat_id,)
         )
+
         connection.execute(
             "DELETE FROM chats WHERE id = ?",
             (chat_id,)

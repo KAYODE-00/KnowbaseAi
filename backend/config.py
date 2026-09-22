@@ -1,3 +1,4 @@
+
 import os
 from pathlib import Path
 
@@ -27,10 +28,14 @@ class Settings:
         "llama-3.3-70b-versatile"
     )
 
+    GEMINI_API_KEY = os.getenv("GEMINI_API_KEY")
+
     EMBEDDING_MODEL = os.getenv(
         "EMBEDDING_MODEL",
-        "all-MiniLM-L6-v2"
+        "gemini-embedding-001"
     )
+
+    EMBEDDING_DIMENSIONS = 768
 
     CHUNK_SIZE = get_int_setting("CHUNK_SIZE", 800)
     CHUNK_OVERLAP = get_int_setting("CHUNK_OVERLAP", 150)
@@ -57,8 +62,6 @@ class Settings:
         if origin.strip()
     ]
 
-    # Persistent storage root.
-    # Defaults to the project root for local development.
     STORAGE_DIR = Path(
         os.getenv("STORAGE_DIR", str(BASE_DIR))
     ).expanduser()
@@ -80,7 +83,6 @@ class Settings:
 
 settings = Settings()
 
-# Ensure storage directories exist.
 settings.STORAGE_DIR.mkdir(parents=True, exist_ok=True)
 settings.UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
 settings.VECTOR_DB_DIR.mkdir(parents=True, exist_ok=True)

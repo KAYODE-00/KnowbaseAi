@@ -13,26 +13,26 @@ def ingest_document(file_path: str | Path) -> dict:
     generate embeddings and store everything.
     """
 
-    # Step 1: Extract document text.
+    # 1. Extract document text.
     document = load_document(file_path)
 
     filename = document["filename"]
     text = document["text"]
 
-    # Step 2: Divide the extracted text.
+    # 2. Divide the extracted text.
     chunks = chunk_text(text)
 
     if not chunks:
         raise ValueError("Document produced no text chunks.")
 
-    # Step 3: Generate numerical embeddings.
+    # 3. Generate Gemini embeddings.
     embeddings = generate_embeddings(chunks)
 
-    # Step 4: Store chunks and embeddings.
+    # 4. Store chunks and their embeddings.
     stored_count = store_chunks(
         filename=filename,
         chunks=chunks,
-        embeddings=embeddings
+        embeddings=embeddings,
     )
 
     return {
@@ -41,5 +41,5 @@ def ingest_document(file_path: str | Path) -> dict:
         "character_count": document["character_count"],
         "chunk_count": len(chunks),
         "stored_count": stored_count,
-        "status": "success"
+        "status": "success",
     }

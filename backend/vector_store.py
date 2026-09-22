@@ -8,7 +8,7 @@ client = chromadb.PersistentClient(
 )
 
 collection = client.get_or_create_collection(
-    name="knowledgebase_documents",
+    name="knowledgebase_documents_gemini",
     metadata={"hnsw:space": "cosine"}
 )
 

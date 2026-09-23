@@ -1,4 +1,4 @@
-const API_URL = "http://127.0.0.1:8000";
+const API_URL = "https://knowbaseai.onrender.com";
 
 const chatForm = document.getElementById("chatForm");
 const messageInput = document.getElementById("messageInput");
@@ -44,7 +44,7 @@ const savedSidebarState = localStorage.getItem(
 if (savedSidebarState === "true") {
     app.classList.add("sidebar-collapsed");
 }
-
+ 
 
 // API REQUEST
 
@@ -787,3 +787,8 @@ async function initializeApp() {
 }
 
 initializeApp();
+
+
+
+
+

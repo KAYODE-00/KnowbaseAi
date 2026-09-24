@@ -358,10 +358,14 @@ def send_chat_message(chat_id: str, request: ChatMessageRequest):
         }
 
     except Exception:
+        import logging
+
+        logging.exception(
+            "Chat message processing failed for chat_id=%s",
+            chat_id
+        )
+
         raise HTTPException(
             status_code=500,
             detail="Question processing failed. Please try again."
         )
-
-
-
